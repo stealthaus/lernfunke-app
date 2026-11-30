@@ -957,6 +957,22 @@ a.sc-due {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+/* Am Telefon Symbol über dem Text: neben dem Symbol passt „Abschlusstest“ nicht in die halbe Breite */
+@media (max-width: 480px) {
+  .action-grid .action-tile {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .action-grid .action-tile > div {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* sehr schmale Telefone: lieber „Abschluss-test“ trennen als überlaufen */
+  .action-grid .at-title {
+    hyphens: auto;
+  }
+}
 .action-tile {
   position: relative;
   display: flex;

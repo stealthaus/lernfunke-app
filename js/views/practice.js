@@ -184,7 +184,6 @@
       const dueNow = due.slice(0, max);
       // Neue Karten zufällig aus dem ganzen Stapel – im Reise-Stapel also aus allen Stationen
       const newNow = LA.sample(fresh, max - dueNow.length);
-      const later = due.length - dueNow.length;
       const size = dueNow.length + newNow.length;
       let cta;
       if (!all.length) {
@@ -192,8 +191,8 @@
           ? h('div', null, h('strong', null, 'Keine Karten ausgewählt'), h('div', { class: 'muted' }, 'Wähle unten mindestens eine Station aus.'))
           : h('div', null, h('strong', null, 'Keine Karten im Stapel'), h('div', { class: 'muted' }, 'Leg unter „Karten bearbeiten“ eigene an oder hol ausgeblendete zurück.'));
       } else if (size) {
-        cta = [h('div', null, h('strong', null, `${size} Karten für heute`),
-                 h('div', { class: 'muted' }, `${dueNow.length} fällig · ${newNow.length} neu` + (later ? ` · ${later} weitere fällig in der nächsten Runde` : ''))),
+        cta = [h('div', null, h('strong', null, `${LA.plural(size, 'Karte', 'Karten')} für heute`),
+                 h('div', { class: 'muted' }, LA.roundText({ due: due.length, dueNow: dueNow.length, newNow: newNow.length, locked: locked.length }, max))),
                h('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: () => session(LA.shuffle([...dueNow, ...newNow]), true) }, icon('play'), 'Lernen starten')];
       } else {
         cta = [h('div', null, h('strong', null, 'Alles erledigt für heute'), h('div', { class: 'muted' }, 'Deine Karten sind frisch im Gedächtnis. Morgen geht’s weiter.')),

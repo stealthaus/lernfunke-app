@@ -327,6 +327,19 @@
   /** Eine Schreibweise für Kartenzahlen überall: „3 fällig · 12 neu“ (Teile mit 0 entfallen) */
   LA.cardsText = (c) => [c.due ? `${c.due} fällig` : null, c.fresh ? `${c.fresh} neu` : null].filter(Boolean).join(' · ') || 'alles erledigt';
 
+  /** Unterzeile zu „N Karten für heute“ im Kartentrainer – erklärt, warum die Runde so groß ist:
+   *  r = { due: alle fälligen, dueNow/newNow: in dieser Runde, locked: neue Karten hinter ungeschafften Lektionen },
+   *  max = gewählte Rundengröße.
+   *  Mehr fällig als Platz → „26 fällig – 20 in dieser Runde, 6 in der nächsten“ (neue kommen erst danach).
+   *  Runde kleiner als gewählt → Grund anhängen („29 statt 30“ sonst rätselhaft). */
+  LA.roundText = (r, max) => {
+    const later = r.due - r.dueNow;
+    if (later > 0) return `${r.due} fällig – ${r.dueNow} in dieser Runde, ${later} in der nächsten`;
+    const text = LA.cardsText({ due: r.dueNow, fresh: r.newNow });
+    if (r.dueNow + r.newNow >= max) return text;
+    return text + (r.locked ? ' – mehr neue Karten sind noch nicht freigeschaltet' : ' – mehr ist gerade nicht dran');
+  };
+
   /** Wie cardsToday, dazu die Fächer und die Stapelgröße – ohne die Inhalte zu laden (Seite „Alle Karteikarten“).
    *  { …cardsToday, boxes: [Fach 1–5], total, locked: neue Karten aus noch nicht geschafften Lektionen } */
   LA.cardsOverview = (topicIds) => {
