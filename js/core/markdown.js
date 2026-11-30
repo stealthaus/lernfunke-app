@@ -27,10 +27,20 @@
     return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
   }
 
+  /** Bedingter Absatz „?(station-a, station-b) Text“: nur sichtbar, wenn eine der Stationen begonnen ist
+   *  (LA.stationStarted) – für Verweise auf Vorwissen aus anderen Reisen, sonst fehlt der Absatz ganz. */
+  const KNOWN = /^\?\(\s*([a-z0-9-]+(?:\s*,\s*[a-z0-9-]+)*)\s*\)\s+/;
+  LA.knownIds = (b) => {
+    const m = KNOWN.exec(b);
+    return m ? m[1].split(/\s*,\s*/) : null;
+  };
+
   function block(src) {
     const blocks = String(src).trim().split(/\n\s*\n/);
     return blocks
       .map((b) => {
+        const ids = LA.knownIds(b);
+        if (ids) return LA.stationStarted && ids.some((id) => LA.stationStarted(id)) ? `<p class="md-known">${inline(b.replace(KNOWN, ''))}</p>` : '';
         const lines = b.split('\n');
         if (lines.every((l) => /^\s*[-*•]\s+/.test(l)))
           return '<ul>' + lines.map((l) => `<li>${inline(l.replace(/^\s*[-*•]\s+/, ''))}</li>`).join('') + '</ul>';

@@ -2273,3 +2273,184 @@ text.f-c6 { fill: color-mix(in srgb, var(--c6) var(--ink-mix), black); }
   height: 18px;
   margin-top: 2px;
 }
+
+/* ---------- contextmap: Context Map verbinden ----------
+ * Die App zeichnet Kästen und Linien (SVG), darüber liegt je Beziehung ein Knopf (≥ 44 px Trefferfläche).
+ * Status nie nur über Farbe: Nummer → Kürzel des gewählten Musters → ✓/✗ mit Lösungskürzel. */
+.cm-wrap {
+  margin: 8px 0;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.cm-inner {
+  position: relative;
+  max-width: 600px;
+  margin: 0 auto;
+}
+.cm-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cm-art .cm-label {
+  font-size: 21px;
+}
+.cm-art .cm-sub {
+  font-size: 16px;
+}
+.cm-art .cm-ud {
+  font-size: 15px;
+}
+.cm-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 2px solid var(--text);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+  font-weight: 800;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* größere Trefferfläche als der sichtbare Knopf */
+.cm-badge::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.cm-badge:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.cm-badge.set {
+  background: var(--text);
+  color: var(--bg);
+}
+.cm-badge.active {
+  border-color: var(--accent);
+  background: var(--accent-strong);
+  color: #fff;
+}
+.cm-badge.correct {
+  border-color: var(--good-strong);
+  background: var(--good-strong);
+  color: #fff;
+}
+.cm-badge.wrong {
+  border-color: var(--bad-strong);
+  background: var(--bad-strong);
+  color: #fff;
+}
+.cm-badge:disabled {
+  cursor: default;
+}
+.cm-num {
+  display: inline-grid;
+  place-items: center;
+}
+.cm-num .ic {
+  width: 16px;
+  height: 16px;
+}
+.cm-num svg {
+  stroke-width: 3;
+}
+.cm-short {
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+.cm-panel {
+  min-height: 60px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.cm-panel.cm-done {
+  display: none;
+}
+.cm-group-label {
+  margin: 12px 0 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cm-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+}
+.cm-opt {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.cm-sym {
+  margin: 0;
+  max-width: var(--measure);
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.cm-notes:empty {
+  display: none;
+}
+.cm-notes {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.cm-note {
+  max-width: var(--measure);
+  padding: 10px 12px;
+  border-left: 4px solid var(--bad-strong);
+  background: var(--bad-bg);
+  font-size: 0.92rem;
+}
+.cm-note.ok {
+  border-left-color: var(--good-strong);
+  background: var(--good-bg);
+}
+.cm-note p {
+  margin: 4px 0 0;
+}
+.cm-note-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cm-note-head .ic {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.cm-why {
+  color: var(--text);
+}
+
+/* Bedingter Absatz „?(station) …“: Verweis auf schon begonnenes Vorwissen */
+.md-known {
+  padding-left: 12px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+@media (max-width: 560px) {
+  .cm-badge {
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 6px;
+    font-size: 0.78rem;
+  }
+  /* schmal: Knopf zeigt nur Nummer bzw. ✓/✗ – Muster stehen im Feld darunter und in der Auswertung */
+  .cm-short {
+    display: none;
+  }
+}

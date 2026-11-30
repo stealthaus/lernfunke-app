@@ -129,7 +129,7 @@
   };
 
   /** Prüfbare Schritt-Typen: landen im Test und lassen sich als Favorit markieren */
-  const TESTABLE = ['quiz', 'truefalse', 'cloze', 'order', 'categorize', 'estimate', 'codebug'];
+  const TESTABLE = ['quiz', 'truefalse', 'cloze', 'order', 'categorize', 'estimate', 'codebug', 'contextmap'];
   /** Offene Fragen (think) und Paar-Spiele (match) lassen sich auch merken – in Tests kommen sie nur als Favorit */
   const FAVABLE = [...TESTABLE, 'think', 'match'];
   LA.testOnlyAsFav = (type) => FAVABLE.includes(type) && !TESTABLE.includes(type);
