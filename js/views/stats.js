@@ -185,10 +185,12 @@
     const cols = b.options.map((o) => ({
       label: o.s ? LA.stationsText(o.s).split(' ')[0] : '0',
       today: o === b.best,
-      title: `${LA.stationsText(o.s)} am Tag: in einer Woche ≈ ${r(o.week)} fällig, Ø ${r(o.avg)} pro Tag`,
+      title: `${LA.stationsText(o.s)} am Tag: Ø ${r(o.avg)} fällig pro Tag, am Ende der Woche ≈ ${r(o.week)}`,
       tick: b.target,
       segs: [{ v: o.avg, cls: 'seg-due' }],
     }));
+    // Balken = Schnitt der nächsten 7 Tage; dazu der Stand am 7. Tag, damit die Richtung sichtbar wird
+    const weekEnd = (o) => `am Ende der Woche ≈ ${r(o.week)}${o.week > o.avg * 1.05 ? ' – Tendenz steigend' : o.week < o.avg * 0.95 ? ' – Tendenz fallend' : ''}`;
     const less = b.options.filter((o) => o.s < b.best.s).pop();
     const more = b.options.find((o) => o.s > b.best.s);
     return h('section', { class: 'card st-card' },
@@ -199,8 +201,8 @@
         : `Schon ohne neue Station sind es in der nächsten Woche um die ${r(b.best.avg)} fälligen Karten pro Tag – erst abbauen, dann weiter.`),
       columnChart({ cols, values: true, whole: true, ariaLabel: `Fällige Karten pro Tag in der nächsten Woche, je nach Stationen am Tag: ${b.options.map((o) => `${LA.stationsText(o.s)} ${r(o.avg)}`).join(', ')}. Ziel ${r(b.target)}.` }),
       h('div', { class: 'hm-legend' }, swatch('seg-due', 'Ø fällig pro Tag, nächste Woche'), swatch('st-swatch-tick', `Ziel: Ø ${r(b.target)} wie zuletzt`)),
-      less ? h('p', { class: 'st-note' }, h('strong', null, `Weniger (${LA.stationsText(less.s)} am Tag): `), `in einer Woche ≈ ${r(less.week)} fällig. Der Stapel schrumpft, neue Inhalte kommen langsamer.`) : null,
-      more ? h('p', { class: 'st-note' }, h('strong', null, `Mehr (${LA.stationsText(more.s)} am Tag): `), `in einer Woche ≈ ${r(more.week)} fällig. Schneller vorwärts, dafür jeden Tag mehr Wiederholen.`) : null,
+      less ? h('p', { class: 'st-note' }, h('strong', null, `Weniger (${LA.stationsText(less.s)} am Tag): `), `Ø ${r(less.avg)} fällig pro Tag, ${weekEnd(less)}. Weniger Wiederholen, dafür kommen neue Inhalte langsamer.`) : null,
+      more ? h('p', { class: 'st-note' }, h('strong', null, `Mehr (${LA.stationsText(more.s)} am Tag): `), `Ø ${r(more.avg)} fällig pro Tag, ${weekEnd(more)}. Schneller vorwärts, dafür jeden Tag mehr Wiederholen.`) : null,
       h('p', { class: 'muted st-note' }, 'Neue Karten kommen nach 1, 2, 4 und 8 Tagen wieder. Was du heute lernst, spürst du deshalb vor allem in den nächsten Tagen – die Zahlen gelten, wenn du es jeden Tag so hältst.'));
   }
 

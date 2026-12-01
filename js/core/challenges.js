@@ -166,11 +166,14 @@
     return o;
   }
 
-  /** Lernreisen, die der Nutzer von der Tagesfrage ausgenommen hat (Einstellung dailySkip: Reise-IDs),
-   *  und Themen, die nur in archivierten (pausierten) Lernreisen liegen */
+  /** Lernreisen, die der Nutzer von der Tagesfrage ausgenommen hat (Einstellung dailySkip: Reise-IDs und
+   *  IDs von Themen ohne Lernreise), und Themen, die nur in archivierten (pausierten) Lernreisen liegen */
   const dailySkipped = (topicId) => {
     const skip = LA.store.setting('dailySkip') || [];
-    return LA.topicPaused(topicId) || (skip.length > 0 && LA.series.some((sr) => skip.includes(sr.id) && sr.topics.includes(topicId)));
+    if (LA.topicPaused(topicId)) return true;
+    if (!skip.length) return false;
+    const inSeries = LA.series.filter((sr) => sr.topics.includes(topicId));
+    return inSeries.length ? inSeries.some((sr) => skip.includes(sr.id)) : skip.includes(topicId);
   };
 
   /** Thema der heutigen Tagesfrage – oder null, wenn noch keine Lektion (vor heute) geschafft ist
@@ -274,5 +277,5 @@
     return { pct: total ? score / total : 0, topics };
   }
 
-  LA.challenges = { weekStart, week, check, daily, dailyQuestion, dailyQuestions, memoryOf, memoryAll };
+  LA.challenges = { weekStart, week, check, daily, dailySkipped, dailyQuestion, dailyQuestions, memoryOf, memoryAll };
 })();

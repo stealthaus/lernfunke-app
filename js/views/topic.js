@@ -78,6 +78,26 @@
             sr.next ? h('a', { href: `#/t/${sr.next.id}`, title: sr.next.title }, h('span', null, sr.next.title), icon('arrowRight')) : null))
       : null;
 
+    // Themen ohne Lernreise: eigener Schalter für die Tagesfrage (Reisen haben ihn auf der Reise-Karte).
+    // Text an/aus statt nur Farbe, aria-pressed für Screenreader; Einstellung dailySkip wie bei Reisen
+    let dailyBtn = null;
+    if (!sr) {
+      const skipList = () => LA.store.setting('dailySkip') || [];
+      dailyBtn = h('button', { class: 'btn btn-ghost sc-daily', type: 'button', title: 'Soll die Tagesfrage auch aus diesem Thema kommen?' });
+      const paint = () => {
+        const on = !skipList().includes(id);
+        dailyBtn.setAttribute('aria-pressed', String(on));
+        dailyBtn.replaceChildren(icon(on ? 'bulb' : 'eyeOff'), on ? 'Tagesfrage: an' : 'Tagesfrage: aus');
+      };
+      paint();
+      dailyBtn.addEventListener('click', () => {
+        const on = skipList().includes(id);
+        LA.store.setting('dailySkip', on ? skipList().filter((x) => x !== id) : [...skipList(), id]);
+        paint();
+        LA.fx.toast(on ? 'Wieder in der Tagesfrage' : 'Aus der Tagesfrage genommen', on ? topic.title : 'Karteikarten und Tests bleiben, nur die Tagesfrage kommt nicht mehr aus diesem Thema.');
+      });
+    }
+
     return {
       el: h('div', { class: 'page topic-page' },
         h('a', { class: 'back-link', href: '#/' }, icon('arrowLeft'), 'Startseite'),
@@ -110,6 +130,7 @@
         h('section', null,
           h('div', { class: 'section-head' }, h('h2', null, 'Lernpfad'),
             h('div', { class: 'btn-row' },
+              dailyBtn,
               labN ? h('a', { class: 'btn btn-ghost', href: `#/t/${id}/labs`, title: 'Übungen fürs Terminal – merken und abhaken' }, icon('laptop'), 'Labs',
                 labLater ? h('span', { class: 'sc-count' }, labLater) : null) : null,
               prog.done ? h('a', { class: 'btn btn-ghost', href: `#/t/${id}/nachlesen`, title: 'Erklärungen geschaffter Lektionen ohne Quiz' }, icon('book'), 'Nachlesen') : null)),
