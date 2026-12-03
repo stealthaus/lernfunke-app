@@ -234,7 +234,7 @@
 
   /** Kartenstapel über mehrere Themen (Lernreise). Gleiche Vorderseite in mehreren Stationen
    *  → nur einmal: aus der ersten Station, in der die Karte schon ein Fach hat, sonst aus der ersten.
-   *  Dieselbe Regel zählt LA.store.dueCount, damit Startseite und Stapel übereinstimmen. */
+   *  Dieselbe Regel zählt LA.store.countedCards, damit Startseite und Stapel übereinstimmen. */
   LA.seriesCards = (topics, opts) => {
     const byId = new Map();
     topics.forEach((t) => LA.topicCards(t, opts).forEach((c) => {
@@ -274,20 +274,53 @@
     return LA.catalog.map((t) => t.id).filter((id) => ids.has(id));
   };
 
+  /** Dieselben Themen als Stapel, so wie gelernt wird: je aktive Lernreise ihr Reise-Stapel, dazu jedes Thema
+   *  ohne Reise. Grundlage aller Gesamtzahlen (LA.store.countedCards): Liegt eine Karte in zwei Reisen mit
+   *  eigenem Fach, zählt sie in beiden – so wie sie in beiden Stapeln drankommt. */
+  LA.cardGroups = () => {
+    const groups = LA.series.filter((sr) => !LA.isArchived(sr)).map(LA.seriesCardTopics).filter((g) => g.length);
+    LA.catalog.forEach((t) => !LA.series.some((sr) => sr.topics.includes(t.id)) && groups.push([t.id]));
+    return groups;
+  };
+
   /** Thema liegt nur in archivierten Lernreisen – seine Karten sind pausiert */
   LA.topicPaused = (topicId) => {
     const in_ = LA.series.filter((sr) => sr.topics.includes(topicId));
     return in_.length > 0 && in_.every(LA.isArchived);
   };
 
-  /** Karten-IDs eines Themas wie in LA.topicCards: aus dem geladenen Thema, sonst aus topics/meta.js (k)
-   *  plus eigene Karten, ohne ausgeblendete. null, wenn weder Thema noch IDs da sind. */
+  /** Karten-IDs eines Themas wie in LA.topicCards: aus dem geladenen Thema, sonst aus topics/meta.js (k, dazu
+   *  Begriffe mit card: false aus g, sofern sie schon ein Fach haben) plus eigene Karten, ohne ausgeblendete.
+   *  null, wenn weder Thema noch IDs da sind. */
   const cardIdsOf = (id) => {
     if (LA.topics[id]) return LA.topicCards(LA.topics[id]).map((c) => c.id);
-    const k = (LA.meta.topics[id] || {}).k;
-    if (!k) return null;
+    const m = LA.meta.topics[id] || {};
+    if (!m.k) return null;
     const edits = LA.store.cardEdits(id);
-    return [...k.filter((cid) => !(edits[cid] || {}).hidden), ...LA.store.ownCards(id).map((c) => c.id)];
+    const g = (m.g || []).filter((cid) => LA.store.cardState(id, cid));
+    return [...m.k, ...g].filter((cid) => !(edits[cid] || {}).hidden).concat(LA.store.ownCards(id).map((c) => c.id));
+  };
+
+  /** Gibt es die Karte im Inhalt (noch)? Schreibe ich eine Vorderseite um, bekommt die Karte eine neue ID;
+   *  der alte Stand bleibt im Fortschritt liegen, bis das Thema geladen und aufgeräumt wird (online wird er
+   *  nur ausgeblendet, siehe stale in store.js). Zählen darf er nie. Ohne Karten-IDs (meta.js ohne k/g)
+   *  gilt jede Karte als vorhanden. */
+  const knownSets = new WeakMap();
+  LA.cardKnown = (topicId, cid) => {
+    if (cid.startsWith('own-')) return true;
+    const t = LA.topics[topicId];
+    const src = t || LA.meta.topics[topicId];
+    if (!src) return true;
+    let set = knownSets.get(src);
+    if (set === undefined) {
+      if (t) {
+        const fronts = [...t.glossary.map((g) => g.term), ...(t.cards || []).map((c) => c.front)];
+        t.lessons.forEach((l) => l.steps.forEach((st) => st.type === 'flashcards' && st.cards.forEach((c) => fronts.push(c.front))));
+        set = new Set(fronts.map(LA.hash));
+      } else set = src.k && src.g ? new Set([...src.k, ...src.g]) : null;
+      knownSets.set(src, set);
+    }
+    return !set || set.has(cid);
   };
 
   /** Lektion einer Karte aus topics/meta.js (kl) geschafft? Neue Karten kommen erst danach in eine Runde.
@@ -306,18 +339,27 @@
   };
 
   /** Karten im Stapel dieser Themen heute – ohne Inhalte zu laden: { due, fresh, open, dueNow, newNow, size }.
+   *  topicIds: ein Stapel (Themenliste) oder mehrere Stapel (LA.cardGroups – Gesamtzahl über alle).
    *  fresh = neue Karten aus geschafften Lektionen (LA.cardUnlocked).
    *  open = alle offenen Karten (fällig + neu), unabhängig von der Rundengröße – diese Zahl zeigen die Symbole.
    *  dueNow/newNow/size = was eine Runde „Lernen starten“ bringt: fällige zuerst, der Rest wird mit neuen
-   *  aufgefüllt (size ≤ Rundengröße). Gleiche Karte in mehreren Themen zählt einmal; eine Karte mit Fach
-   *  in irgendeinem der Themen ist nicht neu (wie LA.seriesCards). Fehlen die IDs eines Themas, zählen
-   *  nur seine fälligen Karten. */
+   *  aufgefüllt (size ≤ Rundengröße). Im Stapel zählt gleiche Karte in mehreren Themen einmal; eine Karte
+   *  mit Fach in irgendeinem Thema des Stapels ist nicht neu (wie LA.seriesCards). Fehlen die IDs eines
+   *  Themas, zählen nur seine fälligen Karten. */
   LA.cardsToday = (topicIds) => {
-    const due = LA.store.dueCount(topicIds);
-    const started = new Set();
-    topicIds.forEach((id) => Object.keys(LA.store.topic(id).cards).forEach((cid) => started.add(cid)));
+    const groups = Array.isArray(topicIds[0]) ? topicIds : [topicIds];
+    const due = LA.store.dueCount(groups);
     const fresh = new Set();
-    topicIds.forEach((id) => (cardIdsOf(id) || []).forEach((cid) => !started.has(cid) && LA.cardUnlocked(id, cid) && fresh.add(cid)));
+    groups.forEach((group) => {
+      const started = new Set();
+      group.forEach((id) => Object.keys(LA.store.topic(id).cards).forEach((cid) => started.add(cid)));
+      const seen = new Set();
+      group.forEach((id) => (cardIdsOf(id) || []).forEach((cid) => {
+        if (started.has(cid) || seen.has(cid) || !LA.cardUnlocked(id, cid)) return;
+        seen.add(cid);
+        fresh.add(id + '|' + cid); // dasselbe Thema in zwei Stapeln: einmal
+      }));
+    });
     const max = LA.store.roundSize();
     const dueNow = Math.min(due, max);
     const newNow = Math.min(fresh.size, max - dueNow);
@@ -345,15 +387,11 @@
   LA.cardsOverview = (topicIds) => {
     const today = LA.cardsToday(topicIds);
     const boxes = [0, 0, 0, 0, 0];
-    const seen = new Set();
-    topicIds.forEach((id) => (cardIdsOf(id) || []).forEach((cid) => {
-      if (seen.has(cid)) return;
-      seen.add(cid);
-      const cs = LA.store.cardState(id, cid);
-      if (cs) boxes[cs.box - 1]++;
-    }));
+    LA.store.countedCards(topicIds).forEach(([, , cs]) => boxes[cs.box - 1]++);
+    const all = new Set();
+    topicIds.forEach((id) => (cardIdsOf(id) || []).forEach((cid) => all.add(cid)));
     const started = boxes.reduce((a, b) => a + b, 0);
-    return { ...today, boxes, total: seen.size, locked: Math.max(0, seen.size - started - today.fresh) };
+    return { ...today, boxes, total: Math.max(all.size, started), locked: Math.max(0, all.size - started - today.fresh) };
   };
 
   /** Auswahl merken: ids = Stationen, die jetzt im Stapel sein sollen; mode 'all' | 'started' wechselt die Grundregel.

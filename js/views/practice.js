@@ -478,8 +478,8 @@
       .filter((r) => r.total);
     const active = series.filter((r) => !r.archived);
     const best = [...active, ...loose].filter((r) => r.open).sort((a, b) => b.due - a.due || b.open - a.open)[0];
-    // Gesamtzahl wie auf der Startseite und in der Statistik (gleiche Karte in zwei Reisen zählt einmal)
-    const all = LA.cardsToday(LA.cardTopics());
+    // Gesamtzahl wie auf der Startseite und in der Statistik: genau das, was in den Stapeln drankommt
+    const all = LA.cardsToday(LA.cardGroups());
 
     const seg = (n, color, label) => (n ? h('span', { class: 'ds-seg', title: `${label}: ${n}`, style: { flex: String(n), '--box': color } }) : null);
     // Archivierte Reisen sind pausiert: keine Zahlen, die drängen – der Stapel lässt sich trotzdem öffnen

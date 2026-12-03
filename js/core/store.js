@@ -600,54 +600,73 @@
     return box;
   }
 
-  /** Fällige Karten mehrerer Themen, ohne deren Inhalte zu laden. Gleiche Karte (gleiche
-   *  Vorderseite) in mehreren Themen zählt einmal – mit dem Fach aus dem ersten Thema (wie LA.seriesCards).
-   *  Ausgeblendete Karten zählen nicht. */
-  function dueCount(topicIds) {
-    const seen = new Set();
-    let n = 0;
-    topicIds.forEach((id) => Object.entries((state.topics[id] || {}).cards || {}).forEach(([cardId, cs]) => {
-      if (seen.has(cardId) || (cardEdits(id)[cardId] || {}).hidden) return;
-      seen.add(cardId);
-      if (cs.due <= LA.today()) n++;
-    }));
-    return n;
+  /** Karten mit Fach, wie sie in den Stapeln drankommen – ohne Inhalte zu laden: [[topicId, cardId, cs]].
+   *  groups: Liste von Stapeln (je eine Themenliste: Reise-Stapel oder einzelnes Thema, LA.cardGroups)
+   *  oder eine einfache Themenliste (= ein Stapel). Im Stapel zählt gleiche Karte (gleiche Vorderseite)
+   *  einmal – beim ersten Thema mit Fach, wie LA.seriesCards. Über Stapel hinweg zählt jedes Thema mit
+   *  eigenem Fach für sich; dasselbe Thema in zwei Stapeln einmal. So ist die Summe über alle Stapel genau
+   *  das, was in ihnen drankommt. Ausgeblendete Karten zählen nicht, Stände von Karten, die es im Inhalt
+   *  nicht mehr gibt (umgeschrieben oder gelöscht, LA.cardKnown), auch nicht. */
+  function countedCards(groups) {
+    if (!Array.isArray(groups[0])) groups = [groups];
+    const known = (id, cid) => !LA.cardKnown || LA.cardKnown(id, cid);
+    const pairs = new Set();
+    const out = [];
+    groups.forEach((group) => {
+      const seen = new Set();
+      group.forEach((id) => Object.entries((state.topics[id] || {}).cards || {}).forEach(([cid, cs]) => {
+        if (seen.has(cid) || (cardEdits(id)[cid] || {}).hidden || !known(id, cid)) return;
+        seen.add(cid);
+        if (pairs.has(id + '|' + cid)) return;
+        pairs.add(id + '|' + cid);
+        out.push([id, cid, cs]);
+      }));
+    });
+    return out;
   }
+
+  /** Fällige Karten (Zählweise wie countedCards) */
+  const dueCount = (groups) => countedCards(groups).filter(([, , cs]) => cs.due <= LA.today()).length;
+
+  /** Stapel, deren Karten zählen (LA.cardGroups – ohne archivierte Lernreisen); ohne Katalog alle Themen */
+  const countedGroups = () => (LA.cardGroups && LA.catalog.length ? LA.cardGroups() : [Object.keys(state.topics)]);
 
   /** Fällige Karten heute für die Statistik: was jetzt fällig ist plus die heute schon wiederholten
    *  fälligen (die sind nicht mehr fällig) – ergibt den Stapel vom Tagesbeginn. Als Tagesmaximum
    *  gespeichert, damit Wiederholen die Zahl nicht wieder senkt. Speichert nicht; true = geändert.
-   *  Gezählt werden nur Themen, deren Karten zählen (LA.cardTopics – ohne archivierte Lernreisen). */
+   *  Gezählt wird wie auf der Startseite (countedGroups). */
   function noteDue() {
     const t = LA.today();
-    const ids = LA.cardTopics && LA.catalog.length ? LA.cardTopics() : Object.keys(state.topics);
+    const groups = countedGroups();
     const a = activity(t);
     const mine = (key) => ((doc.act[t] || {})[key] || {})[device];
     let changed = false;
-    // je Thema (alle, auch pausierte – die Auswahl wendet die Statistik an); gleiche Karte zählt beim ersten Thema
-    const per = dueByTopic(ids);
+    // je Thema (alle, auch pausierte – die Auswahl wendet die Statistik an)
+    const per = dueByTopic(groups);
     Object.keys(per).forEach((id) => {
       const m = per[id] + (a['rdue@' + id] || 0);
       const cur = mine('due@' + id);
       if (m && (cur == null || cur < m)) (bump('due@' + id, m), (changed = true));
     });
-    const n = dueCount(ids) + (a.rdue || 0);
+    const n = dueCount(groups) + (a.rdue || 0);
     const cur = mine('due');
     if (cur != null && cur >= n) return changed;
     bump('due', n);
     return true;
   }
-  /** Fällige Karten je Thema (ohne ausgeblendete). Gleiche Karte zählt nur einmal – zuerst bei den
-   *  zählenden Themen (first), dann bei den übrigen */
-  function dueByTopic(first) {
-    const seen = new Set();
+  /** Fällige Karten je Thema: erst die zählenden Stapel (groups, wie countedCards), dann die übrigen
+   *  Themen – dort zählt eine Karte, die schon gezählt wurde, nicht noch einmal */
+  function dueByTopic(groups) {
     const out = {};
-    const ids = [...new Set([...first, ...Object.keys(state.topics)])];
-    ids.forEach((id) => Object.entries((state.topics[id] || {}).cards || {}).forEach(([cardId, cs]) => {
-      if (seen.has(cardId) || (cardEdits(id)[cardId] || {}).hidden) return;
-      seen.add(cardId);
-      if (cs.due <= LA.today()) out[id] = (out[id] || 0) + 1;
-    }));
+    const today = LA.today();
+    const inGroups = new Set([].concat(...groups));
+    const seen = new Set();
+    const count = ([id, cid, cs]) => {
+      seen.add(cid);
+      if (cs.due <= today) out[id] = (out[id] || 0) + 1;
+    };
+    countedCards(groups).forEach(count);
+    countedCards(Object.keys(state.topics).filter((id) => !inGroups.has(id))).forEach((x) => !seen.has(x[1]) && count(x));
     return out;
   }
   /** Beim Start der App und auf der Statistik-Seite: fällige Karten von heute festhalten */
@@ -839,8 +858,12 @@
   }
 
   // Karteikarten pro Lernrunde (Profil und Kartenübersicht)
-  const ROUND_SIZES = [10, 20, 30, 50, 100];
-  const roundSize = () => (ROUND_SIZES.includes(state.settings.roundSize) ? state.settings.roundSize : 20);
+  const ROUND_SIZES = [5, 10, 15, 20, 30, 100];
+  // 50 gab es früher – wer es gewählt hatte, landet beim nächstkleineren Wert
+  const roundSize = () => {
+    const v = state.settings.roundSize;
+    return ROUND_SIZES.includes(v) ? v : v === 50 ? 30 : 20;
+  };
 
   function setGoal(n) {
     doc.goal = reg(n);
@@ -885,7 +908,7 @@
     get: () => state,
     on: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
     levelInfo, streak, streakInfo, useJoker, xpBoost, addXP, favTestDone, todayXP, topic, visit, lessonResult, testResult,
-    isFav, favCount, toggleFav, moveFav, pruneFavs, labState, labCount, setLab, pruneLabs, cardState, reviewCard, dueCount, recordDue, pruneCards, INTERVALS,
+    isFav, favCount, toggleFav, moveFav, pruneFavs, labState, labCount, setLab, pruneLabs, cardState, reviewCard, dueCount, countedCards, recordDue, pruneCards, INTERVALS,
     cardEdits, ownCards, editCard, saveOwnCard, deleteOwnCard, pruneCardEdits,
     notes, openNotes, addNote, updateNote, deleteNote, activity, claimQuest, questDone, dailyAnswer, dailyRetry,
     BADGES, badgeCount, award, setting, setGoal, GOALS, ROUND_SIZES, roundSize,

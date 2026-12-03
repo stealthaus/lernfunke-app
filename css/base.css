@@ -419,10 +419,18 @@ kbd {
   color: var(--muted);
   text-decoration: none;
   transition: background-color 0.15s, color 0.15s;
+  /* Tippen löst sofort aus (kein Warten auf Doppeltipp-Zoom) */
+  touch-action: manipulation;
 }
-.icon-btn:hover {
+/* Grau nur mit Maus: am iPhone bleibt :hover nach dem Tippen hängen, der Knopf wirkt dann „halb gedrückt“ */
+@media (hover: hover) {
+  .icon-btn:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+}
+.icon-btn:active {
   background: var(--surface-2);
-  color: var(--text);
 }
 .icon-btn .ic {
   width: 22px;

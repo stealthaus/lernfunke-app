@@ -10,6 +10,7 @@
  * LA.notes.button()  Notiz-Knopf für Kopfzeile, Player und Kartenrunde
  * LA.notes.open(kind?) Dialog (optional mit vorgewählter Art); merkt sich die Stelle (Thema, Lektion, Schritt, sichtbare Überschrift)
  *                    und übernimmt markierten Text als Zitat
+ * LA.notes.open({ note }) denselben Dialog zum Bearbeiten einer offenen Notiz (Art, Text, Zitat; Stelle und Datum bleiben)
  * LA.notes.list()    Liste als Ebene über der aktuellen Ansicht – „Zurück“ landet wieder genau dort
  *                    (eine laufende Lektion bleibt erhalten)
  * #/notizen          Liste als eigene Seite: offen / erledigt (?zeige=done)
@@ -141,11 +142,13 @@
   /* ---------- Dialog ---------- */
   function open(preset) {
     if (document.querySelector('.note-dialog')) return;
-    const ctx = context();
-    let quote = takeQuote();
-    let kind = typeof preset === 'string' && KINDS[preset] ? preset : lastKind;
+    const editing = preset && typeof preset === 'object' && preset.note ? preset.note : null;
+    const ctx = editing ? { where: editing.where } : context();
+    let quote = editing ? editing.quote || '' : takeQuote();
+    let kind = editing ? (KINDS[editing.kind] ? editing.kind : 'question') : typeof preset === 'string' && KINDS[preset] ? preset : lastKind;
     const label = h('label', { class: 'ce-label', for: 'note-text' });
     const text = h('textarea', { class: 'ce-input', id: 'note-text', rows: 4, autocapitalize: 'sentences' });
+    if (editing) text.value = editing.text || '';
     const hint = h('p', { class: 'ce-hint' });
     const error = h('p', { class: 'sync-error', role: 'alert', hidden: true }, 'Schreib kurz auf, worum es geht.');
     const paint = () => {
@@ -186,7 +189,8 @@
     };
 
     const form = h('form', { class: 'note-form' },
-      h('div', { class: 'note-top' }, h('h3', null, 'Notiz'), h('button', { class: 'link-btn', type: 'button', onclick: () => (close(), list()) }, 'Alle Notizen')),
+      h('div', { class: 'note-top' }, h('h3', null, editing ? 'Notiz bearbeiten' : 'Notiz'),
+        editing ? null : h('button', { class: 'link-btn', type: 'button', onclick: () => (close(), list()) }, 'Alle Notizen')),
       seg,
       ctx.where ? h('p', { class: 'note-where muted' }, icon('bookmark'), h('span', null, ctx.where)) : null,
       quoteBox,
@@ -194,13 +198,18 @@
       error,
       h('div', { class: 'modal-actions' },
         h('button', { class: 'btn btn-ghost', type: 'button', onclick: close }, 'Abbrechen'),
-        h('button', { class: 'btn btn-primary', type: 'submit' }, 'Merken')));
+        h('button', { class: 'btn btn-primary', type: 'submit' }, editing ? 'Speichern' : 'Merken')));
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const value = text.value.trim();
       if (!value && !quote) {
         error.hidden = false;
         return text.focus();
+      }
+      if (editing) {
+        LA.store.updateNote(editing.id, { kind, text: value, quote });
+        close();
+        return LA.fx.toast('Notiz geändert');
       }
       lastKind = kind;
       LA.store.addNote({ kind, text: value, quote, ...ctx });
@@ -211,10 +220,11 @@
     });
 
     const overlay = h('div', { class: 'modal-overlay note-dialog', onclick: (e) => e.target === overlay && close() },
-      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Notiz' }, form));
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': editing ? 'Notiz bearbeiten' : 'Notiz' }, form));
     document.body.appendChild(overlay);
     document.addEventListener('keydown', onKey, true);
     text.focus();
+    text.setSelectionRange(text.value.length, text.value.length);
   }
 
   const button = () =>
@@ -266,6 +276,7 @@
         h('div', { class: 'btn-row note-actions' },
           h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => LA.store.updateNote(n.id, { done: n.done ? null : { at: new Date().toISOString(), res: '' } }) },
             n.done ? icon('refresh') : icon('check'), n.done ? 'Wieder öffnen' : 'Erledigt'),
+          n.done ? null : h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => open({ note: n }) }, icon('pencil'), 'Bearbeiten'),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Notiz löschen', title: 'Löschen', onclick: () => LA.store.deleteNote(n.id) }, icon('trash'))));
     }
 

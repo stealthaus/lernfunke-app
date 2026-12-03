@@ -1189,6 +1189,13 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
+.flip-text {
+  /* lange Wörter ohne Leerzeichen (Klassennamen, Aufrufketten) brechen um, statt die Karte zu sprengen –
+     sinnvolle Stellen setzt LA.ui.flipCard als <wbr> */
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .flip-front .flip-text {
   font-size: 1.35rem;
   font-weight: 800;

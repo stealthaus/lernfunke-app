@@ -6,11 +6,31 @@
   const { h } = LA;
 
   /* ---------- Wiederverwendbare Flip-Karte ---------- */
+  /** Weiche Trennstellen in langen Wörtern (Klassennamen, Aufrufketten): vor einem Punkt, nach ( / _ und zwischen
+   *  CamelCase-Teilen – so bricht ein langer Klassenname an seinen Wortgrenzen um statt die
+   *  Karte zu sprengen. Kurze Wörter bleiben, wie sie sind; CSS bricht notfalls trotzdem (overflow-wrap). */
+  const LONG_WORD = /\S{18,}/g;
+  const BREAK_AT = /([a-z\u00df-\u00ff](?=[A-Z])|[(/_](?=\w)|[^\s.](?=\.\w))/g;
+  function softBreaks(root) {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walk.nextNode()) if (/\S{18,}/.test(walk.currentNode.nodeValue)) nodes.push(walk.currentNode);
+    nodes.forEach((node) => {
+      const parts = node.nodeValue.replace(LONG_WORD, (w) => w.replace(BREAK_AT, '$1\u0000')).split('\u0000');
+      if (parts.length < 2) return;
+      const frag = document.createDocumentFragment();
+      parts.forEach((p, i) => (i && frag.appendChild(document.createElement('wbr')), frag.appendChild(document.createTextNode(p))));
+      node.replaceWith(frag);
+    });
+    return root;
+  }
+  const flipText = (src) => softBreaks(h('div', { class: 'flip-text', html: LA.md(src) }));
+
   LA.ui.flipCard = (front, back, meta) => {
     const card = h('button', { class: 'flip', type: 'button', 'aria-label': 'Karte umdrehen' },
       h('div', { class: 'flip-inner' },
-        h('div', { class: 'flip-face flip-front' }, meta ? h('div', { class: 'flip-meta' }, meta) : null, h('div', { class: 'flip-text', html: LA.md(front) }), h('div', { class: 'flip-hint' }, 'Tippen zum Umdrehen')),
-        h('div', { class: 'flip-face flip-back' }, h('div', { class: 'flip-text', html: LA.md(back) }), h('div', { class: 'flip-hint swipe-hint' }, '← Nochmal · Wischen · Gewusst →'))));
+        h('div', { class: 'flip-face flip-front' }, meta ? h('div', { class: 'flip-meta' }, meta) : null, flipText(front), h('div', { class: 'flip-hint' }, 'Tippen zum Umdrehen')),
+        h('div', { class: 'flip-face flip-back' }, flipText(back), h('div', { class: 'flip-hint swipe-hint' }, '← Nochmal · Wischen · Gewusst →'))));
     return card;
   };
   /** Bereits aufgedeckte Karte wieder umdrehen (Vorder- ↔ Rückseite) */

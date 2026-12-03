@@ -1652,6 +1652,7 @@ a.ch-token:hover {
 }
 .segmented button {
   min-height: 44px;
+  min-width: 44px;
   border: 0;
   background: transparent;
   padding: 7px 12px;
@@ -1741,6 +1742,13 @@ a.ch-token:hover {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+}
+/* sechs Rundengrößen passen auch aufs iPhone in eine Zeile (Kartenstapel und Einstellungen) */
+.segmented.seg-round {
+  gap: 2px;
+}
+.segmented.seg-round button {
+  padding-inline: 6px;
 }
 .cards-round {
   display: flex;

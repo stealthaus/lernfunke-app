@@ -20,8 +20,12 @@
   };
 
   /** Rundengröße der Karteikarten – die 100 ist die Extremstufe und hebt sich ab */
-  LA.ui.roundSizePicker = (onPick) => LA.ui.segmented(
-    LA.store.ROUND_SIZES.map((n) => (n >= 100 ? [n, h('span', null, String(n), ' ', LA.glyph('flame')), 'seg-hot'] : [n, String(n)])), LA.store.roundSize(), onPick);
+  LA.ui.roundSizePicker = (onPick) => {
+    const seg = LA.ui.segmented(
+      LA.store.ROUND_SIZES.map((n) => (n >= 100 ? [n, h('span', null, String(n), ' ', LA.glyph('flame')), 'seg-hot'] : [n, String(n)])), LA.store.roundSize(), onPick);
+    seg.classList.add('seg-round');
+    return seg;
+  };
 
   /** Fortschrittsring als SVG */
   LA.ui.ring = (pct, size = 56, stroke = 6, label) => {
@@ -103,7 +107,7 @@
    *  Hauptaktion (rot), Erledigtes schrumpft auf eine Mint-Zeile. Darunter die Wochen-Quests – alle geschafft
    *  nur noch als eine Zeile. lesson = { href, title, topic, started } oder null */
   function todaySection(lesson) {
-    const cards = LA.cardsToday(LA.cardTopics());
+    const cards = LA.cardsToday(LA.cardGroups());
     const dq = LA.challenges.daily();
     const wk = LA.challenges.week();
     const topic = dq.topicId && LA.catalogEntry(dq.topicId);

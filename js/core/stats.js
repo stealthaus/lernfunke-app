@@ -28,6 +28,8 @@
   // Ab hier zählt die Tagessumme der fälligen Karten schon nur die damalige Auswahl – nicht mehr skalieren
   const SELECTED_FROM = '2026-11-23';
   const SPAN_MAX = 190; // so weit zurück zählt die Schätzung überfällige Karten
+  /** Karten mit Fach, die zählen – wie auf der Startseite: [[topicId, cardId, cs]] */
+  const counted = () => LA.store.countedCards(LA.catalog.length ? LA.cardGroups() : [Object.keys(LA.store.get().topics)]);
 
   /** Erster Tag mit Aktivität überhaupt und erster Tag mit aufgezeichneten fälligen Karten,
    *  dazu die zählenden Themen (sel) und die geschätzten Wiederholungen je Tag (chains) */
@@ -77,7 +79,7 @@
     [...new Set([...sel, ...Object.keys(st.topics)])].forEach((id) => {
       const hidden = LA.store.cardEdits(id);
       Object.entries((st.topics[id] || {}).cards || {}).forEach(([cid, cs]) => {
-        if ((hidden[cid] || {}).hidden || !cs || !cs.due) return;
+        if ((hidden[cid] || {}).hidden || !cs || !cs.due || !LA.cardKnown(id, cid)) return;
         const inSel = sel.has(id) && !seenSel.has(cid);
         const inAll = !seenAll.has(cid);
         if (!inSel && !inAll) return;
@@ -226,26 +228,17 @@
   }
 
   /** Vorschau: wie viele Karten an den nächsten n Tagen fällig werden, wenn nichts wiederholt wird.
-   *  Tag 0 = heute samt überfälligen. Gleiche Karte in mehreren Themen zählt einmal (wie dueCount),
-   *  ausgeblendete Karten und pausierte Themen (archivierte Lernreisen, LA.cardTopics) zählen nicht. */
+   *  Tag 0 = heute samt überfälligen. Gezählt wie auf der Startseite (LA.store.countedCards über
+   *  LA.cardGroups): ausgeblendete Karten und pausierte Themen (archivierte Lernreisen) zählen nicht. */
   function forecast(n = 14) {
     const today = LA.today();
     const end = LA.addDays(today, n - 1);
     const counts = new Array(n).fill(0);
     const index = new Map(daysBetween(today, end).map((d, i) => [d, i]));
-    const topics = LA.store.get().topics;
-    const seen = new Set();
     let overdue = 0;
-    const counted = LA.catalog.length ? new Set(LA.cardTopics()) : null;
-    Object.keys(topics).forEach((id) => {
-      if (counted && !counted.has(id)) return;
-      const hidden = LA.store.cardEdits(id);
-      Object.entries(topics[id].cards || {}).forEach(([cid, cs]) => {
-        if (seen.has(cid) || (hidden[cid] || {}).hidden) return;
-        seen.add(cid);
-        if (cs.due < today) (overdue++, counts[0]++);
-        else if (index.has(cs.due)) counts[index.get(cs.due)]++;
-      });
+    counted().forEach(([, , cs]) => {
+      if (cs.due < today) (overdue++, counts[0]++);
+      else if (index.has(cs.due)) counts[index.get(cs.due)]++;
     });
     return { days: daysBetween(today, end).map((d, i) => ({ day: d, due: counts[i] })), overdue };
   }
@@ -285,7 +278,6 @@
   function balance(stationIds) {
     const st = LA.store.get();
     const today = LA.today();
-    const sel = LA.catalog.length ? LA.cardTopics() : Object.keys(st.topics);
     // neue Karten je Station: Mittel der nächsten (bis zu zwei) Stationen, ohne schon begonnene
     const counts = (stationIds || []).slice(0, 2).map((id) => {
       const k = (LA.meta.topics[id] || {}).k || [];
@@ -294,16 +286,11 @@
     }).filter((n) => n > 0);
     if (!counts.length) return null;
     const perStation = counts.reduce((a, n) => a + n, 0) / counts.length;
-    const seen = new Set();
     const cards = [];
-    sel.forEach((id) => {
-      const hidden = LA.store.cardEdits(id);
-      Object.entries((st.topics[id] || {}).cards || {}).forEach(([cid, cs]) => {
-        if (seen.has(cid) || (hidden[cid] || {}).hidden || !cs || !cs.due) return;
-        seen.add(cid);
-        const t = Math.max(0, LA.daysBetween(today, cs.due));
-        if (t <= HORIZON) cards.push([t, cs.box]);
-      });
+    counted().forEach(([, , cs]) => {
+      if (!cs || !cs.due) return;
+      const t = Math.max(0, LA.daysBetween(today, cs.due));
+      if (t <= HORIZON) cards.push([t, cs.box]);
     });
     const recent = summary(HORIZON);
     const fc = forecast(1);

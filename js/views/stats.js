@@ -146,7 +146,7 @@
 
   function forecastSection(sum) {
     const fc = LA.stats.forecast(14);
-    const fresh = LA.cardsToday(LA.cardTopics()).fresh;
+    const fresh = LA.cardsToday(LA.cardGroups()).fresh;
     const cols = fc.days.map((x, i) => ({
       label: String(+x.day.slice(8)),
       today: i === 0,
